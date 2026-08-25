@@ -44,10 +44,16 @@ class TrackerUpdater:
         with self.lock:
             try:
                 all_tiers: list[list[str]] = []
+                seen_trackers: set[str] = set()
                 for url in self.urls:
                     response = requests.get(url)
                     response.raise_for_status()
-                    trackers = [line for line in response.text.splitlines() if line.strip()]
+                    trackers = []
+                    for line in response.text.splitlines():
+                        tracker = line.strip()
+                        if tracker and tracker not in seen_trackers:
+                            trackers.append(tracker)
+                            seen_trackers.add(tracker)
                     if trackers:
                         all_tiers.append(trackers)
 

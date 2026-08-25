@@ -5,6 +5,37 @@ import time
 from transmission_rpc import Torrent, Client
 
 
+def build_tracker_tiers(new_tiers: list[list[str]], current_trackers: list[str]) -> list[list[str]]:
+    """Build tiers with each announce URL appearing only once."""
+    updated_tiers = []
+    seen = set()
+
+    for tier in new_tiers:
+        unique_tier = []
+        for tracker in tier:
+            tracker = tracker.strip()
+            if tracker and tracker not in seen:
+                unique_tier.append(tracker)
+                seen.add(tracker)
+        if unique_tier:
+            updated_tiers.append(unique_tier)
+
+    remaining = []
+    for tracker in current_trackers:
+        tracker = tracker.strip()
+        if tracker and tracker not in seen:
+            remaining.append(tracker)
+            seen.add(tracker)
+
+    if remaining:
+        if updated_tiers:
+            updated_tiers[-1].extend(remaining)
+        else:
+            updated_tiers.append(remaining)
+
+    return updated_tiers
+
+
 def log_torrent_changes(old_name_list: list[str], new_name_list: list[str], active_count: int):
     added_torrents = set(new_name_list) - set(old_name_list)
     removed_torrents = set(old_name_list) - set(new_name_list)
@@ -49,28 +80,8 @@ class TorrentUpdater:
             if not new_trackers_tiers:
                 return
 
-            # Flatten new tiers to get all available trackers
-            all_new_trackers = [t for tier in new_trackers_tiers for t in tier]
-
-            # Build updated tiers preserving tier structure
-            updated_tiers = []
-            for tier in new_trackers_tiers:
-                tier_trackers = list(tier)  # Start with trackers from this tier
-                # Add any current trackers not in the new lists to this tier
-                for ct in current_trackers:
-                    if ct not in all_new_trackers and ct not in tier_trackers:
-                        tier_trackers.append(ct)
-                if tier_trackers:
-                    updated_tiers.append(tier_trackers)
-
-            # Add any remaining current trackers to the last tier or as a new tier
-            if current_trackers:
-                remaining = [ct for ct in current_trackers if ct not in all_new_trackers]
-                if remaining:
-                    if updated_tiers:
-                        updated_tiers[-1].extend(remaining)
-                    else:
-                        updated_tiers.append(remaining)
+            # Preserve tier priority while ensuring Transmission receives no duplicate URLs.
+            updated_tiers = build_tracker_tiers(new_trackers_tiers, current_trackers)
 
             # Check if changes are needed
             final_trackers_flat = [t for tier in updated_tiers for t in tier]

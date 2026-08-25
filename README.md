@@ -86,7 +86,7 @@ You can set these as needed to override the defaults. If the defaults are accept
 | `TRANSMISSION_HOST`    | IP or hostname of transmission host                                                   | `transmission`                      |
 | `TRANSMISSION_PORT`    | Port of transmission host                                                             | `9091`                              |
 | `TRACKERS_LIST`        | URL for tracker list (single, for backward compatibility)                             | `https://newtrackon.com/api/stable` |
-| `TRACKER_LISTS`        | Multiple URLs separated by `\|` (pipe). Each URL becomes a separate tier.             | -                                   |
+| `TRACKER_LISTS`        | JSON array of URLs. Each URL becomes a separate tier.                                  | -                                   |
 | `TRACKER_PRIORITY`     | Comma-separated list of indices (0,1,2...) specifying which list has highest priority. | Natural order                       |
 | `TRANSMISSION_USER`    | Username for transmission. Ignore if no auth needed.                                  | `transmission`                      |
 | `TRANSMISSION_PASS`    | Password for transmission. Ignore if no auth needed.                                  | `password`                          |
@@ -108,7 +108,7 @@ In the case of the newtrackon list, you can use the API as you see fit:
 
 ## Multiple Tracker Lists with Tiers
 
-You can specify multiple tracker lists using `TRACKER_LISTS` (separated by `|`). Each list becomes a separate tier, following the [BEP-0012](https://www.bittorrent.org/beps/bep_0012.html) specification. Tier 0 has the highest priority.
+You can specify multiple tracker lists using a JSON array in `TRACKER_LISTS`. Each list becomes a separate tier, following the [BEP-0012](https://www.bittorrent.org/beps/bep_0012.html) specification. Tier 0 has the highest priority.
 
 ### Example: Using two lists with custom priority
 
@@ -120,8 +120,8 @@ If you want `best90` to be the top priority (Tier 0) and `best20` as Tier 1:
 
 ```yaml
 environment:
-  TRACKER_LISTS: https://example.com/best20.txt|https://example.com/best90.txt
-  TRACKER_PRIORITY: 1,0
+  TRACKER_LISTS: '["https://example.com/best20.txt", "https://example.com/best90.txt"]'
+  TRACKER_PRIORITY: "1,0"
 ```
 
 This will result in:
@@ -130,4 +130,4 @@ This will result in:
 
 ### Backward Compatibility
 
-For single-list usage, you can continue using `TRACKERS_LIST` as before. It will be automatically converted to a single-element list internally.
+Pipe-delimited `TRACKER_LISTS` values remain supported. For single-list usage, you can also continue using `TRACKERS_LIST` as before; it will be automatically converted to a single-element list internally.

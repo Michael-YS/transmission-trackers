@@ -1,5 +1,7 @@
 # telnetdoogie -  https://github.com/telnetdoogie/transmission-trackers
-import os, time
+import json
+import os
+import time
 
 from torrents_updater import TorrentUpdater
 from trackers_updater import TrackerUpdater
@@ -7,11 +9,23 @@ from trackers_updater import TrackerUpdater
 
 class App:
 
+    @staticmethod
+    def parse_tracker_lists(value: str) -> list[str]:
+        """Parse a JSON URL array, with pipe-delimited input kept for compatibility."""
+        if value.lstrip().startswith("["):
+            urls = json.loads(value)
+            if not isinstance(urls, list) or not all(isinstance(url, str) for url in urls):
+                raise ValueError("TRACKER_LISTS must be a JSON array of strings")
+        else:
+            urls = value.split("|")
+
+        return [url.strip() for url in urls if url.strip()]
+
     def __init__(self):
 
         # defaults
         self.user = "transmission"
-        self.password = "password"
+        self.password = "transmission"
         self.host = "transmission"
         self.port: int = 9091
         self.trackers_lists: list[str] = ["https://newtrackon.com/api/stable"]
@@ -72,7 +86,7 @@ class App:
             "TRANSMISSION_HOST": ("host", str),
             "TRANSMISSION_PORT": ("port", int),
             "TRACKERS_LIST": ("trackers_list", str),
-            "TRACKER_LISTS": ("tracker_lists", list[str]),
+            "TRACKER_LISTS": ("trackers_lists", list[str]),
             "TRACKER_PRIORITY": ("tracker_priority", list[int]),
             "TRANSMISSION_USER": ("user", str),
             "TRANSMISSION_PASS": ("password", str),
@@ -91,9 +105,9 @@ class App:
                     # Convert values to the correct type
                     if attr_type is bool:
                         converted_value = value.lower() in ("true", "yes", "1")
-                    elif attr_type is list[str]:
-                        converted_value = [v.strip() for v in value.split("|") if v.strip()]
-                    elif attr_type is list[int]:
+                    elif attr_type == list[str]:
+                        converted_value = self.parse_tracker_lists(value)
+                    elif attr_type == list[int]:
                         converted_value = [int(v.strip()) for v in value.split(",") if v.strip()]
                     else:
                         converted_value = attr_type(value)
@@ -103,10 +117,9 @@ class App:
                     print(f"{env_var} passed was not a valid {attr_type.__name__}")
                     exit(1)
 
-        # Handle backward compatibility: TRACKERS_LIST -> tracker_lists
-        if not hasattr(self, 'tracker_lists') or not self.tracker_lists:
-            if hasattr(self, 'trackers_list') and self.trackers_list:
-                self.tracker_lists = [self.trackers_list]
+        # Prefer TRACKER_LISTS, while retaining TRACKERS_LIST compatibility.
+        if os.getenv("TRACKER_LISTS") is None and hasattr(self, "trackers_list") and self.trackers_list:
+            self.trackers_lists = [self.trackers_list]
 
     def debug(self, message: str):
         if self.is_debug:
